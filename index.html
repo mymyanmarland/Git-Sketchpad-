@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Git Sketchpad - The Friendly Myanmar Git Cheatsheet</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        /* --- CSS Styling --- */
+        :root {
+            --bg-paper: #FDFBF7;
+            --ink-color: #2D3436;
+            --accent-yellow: #FFEAA7;
+            --accent-blue: #74B9FF;
+            --accent-red: #FF7675;
+            --line-color: rgba(9, 132, 227, 0.15);
+            
+            --font-hand: 'Patrick Hand', cursive;
+            --font-code: 'Fira Code', monospace;
+        }
+
+        body {
+            background-color: #f0f0f0;
+            margin: 0;
+            font-family: var(--font-hand);
+            color: var(--ink-color);
+        }
+
+        /* --- Toolbar --- */
+        .toolbar {
+            background: var(--ink-color);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .toolbar h1 { margin: 0; font-size: 1.8rem; }
+
+        /* --- Buttons --- */
+        .doodle-btn {
+            border: 2px solid var(--ink-color);
+            padding: 8px 16px;
+            font-family: var(--font-hand);
+            font-size: 1.1rem;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+            transition: transform 0.1s;
+            margin-left: 10px;
+        }
+        .doodle-btn:active { transform: scale(0.95); }
+        .btn-yellow { background-color: var(--accent-yellow); color: var(--ink-color); }
+        .btn-blue { background-color: var(--accent-blue); color: var(--ink-color); }
+
+        /* --- Notebook Background --- */
+        #sketchpad-container {
+            background-color: var(--bg-paper);
+            min-height: 100vh;
+            padding: 40px;
+            position: relative;
+            /* CSS Trick for Notebook Lines */
+            background-image: repeating-linear-gradient(var(--bg-paper) 0px, var(--bg-paper) 24px, var(--line-color) 25px);
+        }
+
+        /* --- Grid Layout --- */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* --- Hand-Drawn Card Style --- */
+        .sketch-card {
+            background: white;
+            padding: 20px;
+            /* The Wobbly Border Magic */
+            border: 2px solid var(--ink-color);
+            border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+            /* Hard Shadow */
+            box-shadow: 5px 5px 0px var(--ink-color);
+            transition: transform 0.2s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sketch-card:hover {
+            transform: rotate(-1deg) scale(1.02);
+        }
+
+        .sketch-card h2 {
+            margin-top: 0;
+            border-bottom: 2px dashed var(--ink-color);
+            padding-bottom: 10px;
+            color: var(--ink-color);
+            font-size: 1.5rem;
+        }
+
+        /* --- Content Styling --- */
+        .command-item {
+            margin-bottom: 15px;
+        }
+
+        .explanation {
+            font-size: 1.1rem;
+            line-height: 1.4;
+            margin-bottom: 5px;
+        }
+
+        code {
+            font-family: var(--font-code);
+            background: #eee;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            color: #d63031;
+        }
+
+        pre {
+            background: var(--ink-color);
+            color: var(--accent-yellow);
+            padding: 10px;
+            border-radius: 8px;
+            font-family: var(--font-code);
+            font-size: 0.85rem;
+            overflow-x: auto;
+            /* Rough border for code blocks too */
+            border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+        }
+
+        .handwritten-footer {
+            text-align: center;
+            margin-top: 50px;
+            font-size: 1.5rem;
+            opacity: 0.7;
+        }
+
+        /* --- Specific Card Accents --- */
+        .accent-top { height: 10px; margin: -20px -20px 15px -20px; border-radius: 10px 10px 0 0; opacity: 0.5; }
+    </style>
+</head>
+<body>
+
+    <header class="toolbar">
+        <h1>Git Sketchpad 📝</h1>
+        <div class="actions">
+            <button id="btn-jpg" class="doodle-btn btn-yellow">📸 Save as JPG</button>
+            <button id="btn-pdf" class="doodle-btn btn-blue">📄 Save as PDF</button>
+        </div>
+    </header>
+
+    <main id="sketchpad-container">
+        <div id="grid-container" class="card-grid">
+            </div>
+        
+        <footer class="handwritten-footer">
+            <p>Made with ❤️ for Myanmar Developers</p>
+        </footer>
+    </main>
+
+    <script>
+        // --- 1. DATA (data.js) ---
+        const gitData = [
+            {
+                category: "Core",
+                color: "#FFEAA7", // Yellow
+                commands: [
+                    { desc: "Project အသစ်စမယ် (Repository တည်ဆောက်မယ်)", code: "git init" },
+                    { desc: "သူများ Project ကို copy ကူးမယ်", code: "git clone <url>" },
+                    { desc: "File အပြောင်းအလဲတွေကို Staging area ထဲထည့်မယ်", code: "git add ." },
+                    { desc: "Code တွေကို save မှတ်လိုက်တာ", code: "git commit -m 'message'" }
+                ]
+            },
+            {
+                category: "Branching",
+                color: "#74B9FF", // Blue
+                commands: [
+                    { desc: "ရှိနေတဲ့ Branch တွေကို ကြည့်မယ်", code: "git branch" },
+                    { desc: "လမ်းကြောင်းအသစ် (Branch) ဖောက်မယ်", code: "git branch <name>" },
+                    { desc: "တခြား Branch ကို ကူးမယ်", code: "git checkout <name>" }
+                ]
+            },
+            {
+                category: "Merging",
+                color: "#FF7675", // Red
+                commands: [
+                    { desc: "တခြား Branch နဲ့ ပြန်ပေါင်းမယ်", code: "git merge <branch_name>" },
+                    { desc: "Commit သမိုင်းကြောင်းကို ရှင်းထုတ်ပြီးပေါင်းမယ်", code: "git rebase <branch_name>" }
+                ]
+            },
+            {
+                category: "Stashing",
+                color: "#55efc4", // Green
+                commands: [
+                    { desc: "မပြီးသေးတဲ့ code တွေကို ခဏသိမ်းထားမယ်", code: "git stash" },
+                    { desc: "သိမ်းထားတာတွေကို ပြန်ယူမယ်", code: "git stash pop" }
+                ]
+            },
+            {
+                category: "Remotes",
+                color: "#a29bfe", // Purple
+                commands: [
+                    { desc: "Remote server (GitHub/GitLab) နဲ့ ချိတ်မယ်", code: "git remote add origin <url>" },
+                    { desc: "Cloud ပေါ်က အသစ်တွေကို ဆွဲချမယ်", code: "git pull" },
+                    { desc: "Cloud ပေါ်ကို တင်မယ်", code: "git push origin main" }
+                ]
+            },
+            {
+                category: "Configuration",
+                color: "#fab1a0", // Orange
+                commands: [
+                    { desc: "နာမည်သတ်မှတ်မယ်", code: "git config --global user.name 'Name'" },
+                    { desc: "Email သတ်မှတ်မယ်", code: "git config --global user.email 'mail'" }
+                ]
+            },
+            {
+                category: "Plumbing",
+                color: "#dfe6e9", // Grey
+                commands: [
+                    { desc: "Git ရဲ့ အတွင်းပိုင်း object တွေကို ကြည့်မယ်", code: "git cat-file -p <hash>" },
+                    { desc: "Object ID ကို ရှာမယ်", code: "git hash-object -w <file>" }
+                ]
+            },
+            {
+                category: "Porcelain",
+                color: "#81ecec", // Cyan
+                commands: [
+                    { desc: "File အခြေအနေကို စစ်မယ်", code: "git status" },
+                    { desc: "Commit မှတ်တမ်းကြည့်မယ်", code: "git log --oneline" }
+                ]
+            },
+            {
+                category: "Alias",
+                color: "#ffeaa7", // Yellow Light
+                commands: [
+                    { desc: "Command အရှည်တွေကို အတိုကောက်လုပ်မယ်", code: "git config --global alias.co checkout" },
+                    { desc: "Checkout အစား co လို့ရိုက်လို့ရပြီ", code: "git co <branch>" }
+                ]
+            },
+            {
+                category: "Hook",
+                color: "#ffcccc", // Pink
+                commands: [
+                    { desc: "Script တွေ run ဖို့ folder", code: ".git/hooks/" },
+                    { desc: "Commit မလုပ်ခင် စစ်ဆေးမယ်", code: "pre-commit" }
+                ]
+            }
+        ];
+
+        // --- 2. APP LOGIC (app.js) ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('grid-container');
+
+            gitData.forEach(item => {
+                // Create Card
+                const card = document.createElement('div');
+                card.className = 'sketch-card';
+                
+                // Add random rotation
+                const randomRot = (Math.random() * 2 - 1).toFixed(1); 
+                card.style.transform = `rotate(${randomRot}deg)`;
+
+                // Highlighter Accent
+                const accent = document.createElement('div');
+                accent.className = 'accent-top';
+                accent.style.backgroundColor = item.color;
+
+                // Title
+                const title = document.createElement('h2');
+                title.innerText = item.category;
+
+                // Content Container
+                const content = document.createElement('div');
+
+                // Loop through commands
+                item.commands.forEach(cmd => {
+                    const cmdBlock = document.createElement('div');
+                    cmdBlock.className = 'command-item';
+                    
+                    const explanation = document.createElement('div');
+                    explanation.className = 'explanation';
+                    explanation.innerText = `• ${cmd.desc}`;
+                    
+                    const codeBlock = document.createElement('pre');
+                    codeBlock.innerText = cmd.code;
+
+                    cmdBlock.appendChild(explanation);
+                    cmdBlock.appendChild(codeBlock);
+                    content.appendChild(cmdBlock);
+                });
+
+                // Assemble Card
+                card.appendChild(accent);
+                card.appendChild(title);
+                card.appendChild(content);
+
+                // Add to Grid
+                container.appendChild(card);
+            });
+        });
+
+        // --- 3. EXPORTER (exporter.js) ---
+        
+        async function captureContent() {
+            const element = document.getElementById("sketchpad-container");
+            const canvas = await html2canvas(element, {
+                scale: 2, 
+                useCORS: true,
+                backgroundColor: "#FDFBF7"
+            });
+            return canvas;
+        }
+
+        // Export as JPG
+        document.getElementById("btn-jpg").addEventListener("click", async () => {
+            const btn = document.getElementById("btn-jpg");
+            const originalText = btn.innerText;
+            btn.innerText = "Processing...";
+            
+            try {
+                const canvas = await captureContent();
+                const link = document.createElement("a");
+                link.download = "git-sketchpad-myanmar.jpg";
+                link.href = canvas.toDataURL("image/jpeg", 0.9);
+                link.click();
+            } catch (err) {
+                console.error("Export failed:", err);
+                alert("Sorry, could not export image.");
+            } finally {
+                btn.innerText = originalText;
+            }
+        });
+
+        // Export as PDF
+        document.getElementById("btn-pdf").addEventListener("click", async () => {
+            const btn = document.getElementById("btn-pdf");
+            const originalText = btn.innerText;
+            btn.innerText = "Generating PDF...";
+            
+            try {
+                const canvas = await captureContent();
+                const imgData = canvas.toDataURL("image/jpeg", 0.8);
+                
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                
+                const imgProps = pdf.getImageProperties(imgData);
+                const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
+                
+                pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, imgHeight);
+                pdf.save("git-sketchpad-myanmar.pdf");
+
+            } catch (err) {
+                console.error("PDF failed:", err);
+                alert("Sorry, could not generate PDF.");
+            } finally {
+                btn.innerText = originalText;
+            }
+        });
+    </script>
+</body>
+</html>
